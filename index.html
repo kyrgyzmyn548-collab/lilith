@@ -73,6 +73,7 @@
   <div id="log"></div>
   <form id="form">
     <textarea id="input" rows="1" placeholder="Скажи что-нибудь…"></textarea>
+    <button type="button" id="talk" title="Пусть поговорят между собой" style="display:none">💬</button>
     <button type="button" id="mic" title="Говорить голосом">🎤</button>
     <button class="primary" id="send" type="submit">➤</button>
   </form>
@@ -446,6 +447,7 @@ function render(){
 function applyProfileUI(){
   if(!isGroup()) bondDecay(P);
   $('pname').textContent = dispName();
+  $('talk').style.display = isGroup() ? '' : 'none';
   setAvatar(); updateVoiceBtn(); updateBond(); loadVoices(); render();
 }
 
@@ -507,6 +509,8 @@ function groupSystem(members){
   const names = members.map(m => m.name);
   let s = `Это групповой чат. В нём человек-собеседник и персонажи: ${names.join(', ')}. Ты пишешь реплики этих персонажей. Каждый говорит строго в своём характере. Они разные: могут спорить, подкалывать друг друга, поддерживать, обращаются и к собеседнику, и друг к другу. Они знают друг друга и помнят собеседника (смотри память каждого).
 
+ВАЖНО: это живой разговор, а не два отдельных ответа собеседнику. Персонажи слышат друг друга: вторая реплика обязательно реагирует на первую (подхватывает, возражает, дразнит, поправляет), а не повторяет ответ собеседнику заново. Они обращаются друг к другу по имени и могут ненадолго обсуждать что-то между собой. Давай 2–4 реплики подряд, чтобы получился обмен репликами.
+
 ФОРМАТ ОТВЕТА: от 1 до 4 коротких реплик, каждая с новой строки строго в виде [Имя | настроение] текст. Имя — точно одно из: ${names.join(', ')}. Настроение — одно из: ${MOOD_LIST.join(', ')}. Не пиши реплик за собеседника. Первую строку с «[настроение: …]» из описаний персонажей игнорируй, используй только формат выше. Не обязательно отвечать всем сразу.`;
   members.forEach(m => {
     s += `\n\n===== ${m.name} =====\n` + stripFormat(m.persona) + bondLine(m) + memLine(m);
@@ -567,10 +571,16 @@ async function soloTurn(typing){
   if(P.sinceMem >= 6){ P.sinceMem = 0; saveMeta(); updateMemoryFor(P, transcriptTail()); } else saveMeta();
 }
 
-async function groupTurn(typing){
+const TALK_NOTE = '(Служебная заметка, не от собеседника: он молчит и слушает. Пусть персонажи продолжат разговор между собой на ту же или смежную тему, отвечая друг другу, 2–4 реплики. Не пиши за собеседника.)';
+async function groupTurn(typing, note){
   const members = groupMembers();
   if(!members.length) throw new Error('В группе нет персонажей.');
-  const raw = await callGemini(groupSystem(members), buildContents(), 1.0);
+  const contents = buildContents();
+  if(note){
+    if(contents.length && contents[contents.length-1].role==='user') contents[contents.length-1].parts[0].text += '\n\n' + note;
+    else contents.push({role:'user', parts:[{text:note}]});
+  }
+  const raw = await callGemini(groupSystem(members), contents, 1.0);
   const msgs = parseGroup(raw, members);
   typing.remove();
   msgs.forEach(x => { chat.push({role:'model', speaker:x.speaker, name:x.name, mood:x.mood, text:x.text}); });
@@ -610,6 +620,17 @@ async function send(text){
   }
   busy = false; $('send').disabled = false;
 }
+
+$('talk').onclick = async () => {
+  if(busy || !isGroup()) return;
+  if(!cfg.key){ openSettings(); return; }
+  busy = true; $('send').disabled = true;
+  if(synth) synth.cancel();
+  const typing = addBubble('her typing', 'Пишут…');
+  try{ await groupTurn(typing, TALK_NOTE); }
+  catch(e){ typing.remove(); addError(e.message); }
+  busy = false; $('send').disabled = false;
+};
 
 /* ---------- сообщения первыми ---------- */
 async function maybeProactive(){
