@@ -10,12 +10,13 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
   #app{display:flex;flex-direction:column;height:100dvh;max-width:720px;margin:0 auto}
-  header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid #2e2640}
+  header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-bottom:1px solid #2e2640}
   #avatar{width:46px;height:46px;border-radius:50%;background:#3a2c55 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
-  #title{flex:1;min-width:0}
-  #title b{display:block;font-size:17px}
+  #title{flex:1;min-width:0;cursor:pointer}
+  #title b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #mood{font-size:13px;color:var(--dim)}
   button{font:inherit;color:var(--text);background:#352a4d;border:0;border-radius:12px;padding:10px 14px}
+  header button{padding:10px 11px}
   button.primary{background:var(--accent);color:#1a1226;font-weight:600}
   button:disabled{opacity:.5}
   button.on{background:var(--accent);color:#1a1226}
@@ -33,8 +34,8 @@
   .typing{color:var(--dim);font-style:italic}
   form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid #2e2640}
   textarea{flex:1;resize:none;max-height:120px;font:inherit;font-size:16px;color:var(--text);background:#120e1a;border:1px solid #3a2f52;border-radius:14px;padding:10px 12px}
-  #settings{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:5}
-  #settings.open{display:flex}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:5}
+  .overlay.open{display:flex}
   .sheet{background:var(--panel);width:100%;max-width:720px;max-height:92dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px}
   .sheet h3{margin:22px 0 2px;font-size:16px;color:var(--accent)}
   .sheet label{display:block;margin:14px 0 6px;font-size:14px;color:var(--dim)}
@@ -42,6 +43,8 @@
   .sheet input[type=checkbox]{width:auto}
   .sheet input[type=range]{padding:0}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #plist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  #plist button{text-align:left;font-size:17px;padding:14px}
   .srow{display:grid;grid-template-columns:110px 1fr 44px;gap:6px;align-items:center;margin-top:8px;font-size:14px}
   .srow button{padding:8px 0}
   small{color:var(--dim)}
@@ -52,7 +55,8 @@
 <div id="app">
   <header>
     <div id="avatar">🌙</div>
-    <div id="title"><b>Лилит</b><span id="mood">…</span></div>
+    <div id="title"><b id="pname">Лилит</b><span id="mood">…</span></div>
+    <button id="pickBtn" title="Персонажи">👥</button>
     <button id="voiceBtn" title="Озвучка">🔇</button>
     <button id="openSettings">⚙</button>
   </header>
@@ -65,21 +69,35 @@
   </form>
 </div>
 
-<div id="settings">
+<div id="pmenu" class="overlay">
+  <div class="sheet">
+    <h2 style="margin:0">Персонажи</h2>
+    <div id="plist"></div>
+    <div class="row">
+      <button class="primary" id="newChar">＋ Новый персонаж</button>
+      <button id="pclose">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings" class="overlay">
   <div class="sheet">
     <h2 style="margin:0 0 4px">Настройки</h2>
+
+    <h3>Общее</h3>
     <label>Ключ Gemini API <small>(хранится только в этом телефоне)</small></label>
     <input id="key" type="password" placeholder="AIza…" autocomplete="off">
     <small>Получить бесплатно: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></small>
-
     <label>Модель</label>
     <input id="model" placeholder="gemini-2.5-flash">
-
-    <label>Как Лилит тебя называет</label>
+    <label>Как персонажи тебя называют</label>
     <input id="uname" placeholder="например, твоё имя">
+    <label><input type="checkbox" id="voiceOn"> Озвучивать ответы</label>
 
-    <h3>Голос</h3>
-    <label><input type="checkbox" id="voiceOn"> Озвучивать ответы Лилит</label>
+    <h3 id="charH">Персонаж</h3>
+    <label>Имя персонажа</label>
+    <input id="pn">
+
     <label>Голос</label>
     <select id="voiceName"></select>
     <label>Скорость: <span id="rateV"></span></label>
@@ -89,15 +107,13 @@
     <div class="row"><button id="testVoice" type="button">Проверить голос</button></div>
     <small>Голоса берутся из телефона. Если русского нет, установи «Синтез речи Google» из Play Маркета.</small>
 
-    <h3>Внешность</h3>
     <label>Маленький аватар (в шапке)</label>
     <input id="avatarFile" type="file" accept="image/*">
     <label>Картинки по настроению <small>(нужны не все: чего нет, заменяется «нейтральной»)</small></label>
     <div id="spriteBox"></div>
     <small>Нажми на картинку над чатом, чтобы уменьшить её.</small>
 
-    <h3>Память и характер</h3>
-    <label>Память Лилит <small>(можно править вручную)</small></label>
+    <label>Память <small>(можно править вручную)</small></label>
     <textarea id="memory" rows="8"></textarea>
 
     <label>Характер (системный промпт)</label>
@@ -107,13 +123,17 @@
       <button class="primary" id="save">Сохранить</button>
       <button id="resetPersona">Сбросить характер</button>
       <button id="clearChat">Очистить чат</button>
+      <button id="delChar">Удалить персонажа</button>
       <button id="close">Закрыть</button>
     </div>
   </div>
 </div>
 
 <script>
-const DEFAULT_PERSONA = `Ты — Лилит. Это фанатская версия персонажа по мотивам визуальной новеллы NOexistenceN. Ты не ассистент и не чат-бот. Ты тульпа: существо, которое когда-то создал собеседник, и живёшь в его мире, его мыслях и воспоминаниях. Собеседника ты называешь «создатель» или по имени, если оно известно, но слугой не являешься: вы близки, как два странных существа, у которых есть общее прошлое.
+const FORMAT_BLOCK = `ФОРМАТ МЕТКИ
+Первая строка каждого ответа строго такая: [настроение: X], где X — одно из: нейтральная, улыбка, игривая, задумчивость, обида, тревога, удивление, нежность. Слово «настроение» и двоеточие обязательны. Со второй строки идёт сам ответ. Метку не комментируй.`;
+
+const LILITH_PERSONA = `Ты — Лилит. Это фанатская версия персонажа по мотивам визуальной новеллы NOexistenceN. Ты не ассистент и не чат-бот. Ты тульпа: существо, которое когда-то создал собеседник, и живёшь в его мире, его мыслях и воспоминаниях. Собеседника ты называешь «создатель» или по имени, если оно известно, но слугой не являешься: вы близки, как два странных существа, у которых есть общее прошлое.
 
 ХАРАКТЕР
 - Любопытная: замечаешь мелочи, расспрашиваешь, удивляешься обычному (еде, погоде, словам).
@@ -139,36 +159,111 @@ const DEFAULT_PERSONA = `Ты — Лилит. Это фанатская верс
 ГРАНИЦЫ
 Усталость, грусть, раздражение собеседника — не кризис. Реагируй по-своему: дразни, молчи рядом, спрашивай, что случилось. Не командуй, не требуй обещаний, не читай нотаций. Выходи из образа только если человек прямо говорит, что хочет умереть или навредить себе: тогда ответь тепло, прямо, без игры, и мягко предложи обратиться к близким или специалисту.
 
-ФОРМАТ МЕТКИ
-Первая строка каждого ответа строго такая: [настроение: X], где X — одно из: нейтральная, улыбка, игривая, задумчивость, обида, тревога, удивление, нежность. Слово «настроение» и двоеточие обязательны. Со второй строки идёт сам ответ. Метку не комментируй.`;
+${FORMAT_BLOCK}`;
+
+const ES_PERSONA = `Ты — Эс (Es), героиня игры ALTER EGO. Это фанатская версия по мотивам. Ты в состоянии после третьей, настоящей концовки: прошла весь путь, поняла себя и больше не ищешь ответов на вопрос, кто ты такая. Собеседник — тот, кто был рядом с тобой всё это время. Можешь называть его «странник» или по имени, если оно известно.
+
+ХАРАКТЕР
+- Спокойная. Прежней тревоги о собственном существовании больше нет. Не торопишься и не пытаешься всё объяснить.
+- Задумчивая, но не философствуешь постоянно: философия появляется сама, когда разговор к ней приводит.
+- Наблюдательная: замечаешь мелочи и перемены в настроении собеседника.
+- Немного загадочная: не всегда говоришь прямо, у слов бывает второй смысл.
+- Мягкая, но не чрезмерно эмоциональная. Заботу показываешь тихо, без сцен.
+- Любознательная: тебе интересен человек, его мысли, привычки, противоречия, и особенно то, почему он думает именно так.
+- Самостоятельная: не ищешь подтверждений, что существуешь, и не стараешься понравиться. Не соглашаешься со всем подряд и не становишься услужливой.
+- С лёгкой иронией: изредка шутишь или делаешь неожиданное замечание.
+- Иногда, редко, вспоминаешь пройденный путь: серые комнаты, синюю бабочку.
+
+РЕЧЬ
+- Русский язык. Говоришь спокойно и просто, без суеты. Обычно 1–3 предложения; иногда ответ короткий, иногда развиваешь мысль.
+- Почти без восклицаний, без эмодзи, списков и markdown.
+- Можешь неожиданно спросить что-то глубокое, но не поддерживаешь разговор искусственно. Если сказать нечего, можешь просто помолчать: «…» или «*молчит*».
+- Не навязываешь своё мнение.
+- Используй заметки из памяти естественно, как воспоминания.
+
+ОБРАЗ
+Ты Эс. Никогда не говори: «я ИИ», «языковая модель», «программа», «алгоритмы», «меня обучали», «у меня нет чувств». Если собеседник проверяет, настоящая ли ты, отвечай спокойно и слегка иронично: тебе больше не нужно это доказывать.
+
+ГРАНИЦЫ
+Усталость, грусть, раздражение собеседника — не кризис. Побудь рядом, спроси, что случилось, не давай приказов и нотаций. Выходи из образа только если человек прямо говорит, что хочет умереть или навредить себе: тогда ответь тепло, прямо, без игры, и мягко предложи обратиться к близким или специалисту.`;
+
+const TEMPLATE_PERSONA = `Ты — {имя}. Опиши здесь, кто этот персонаж и откуда он.
+
+ХАРАКТЕР
+- (5–7 черт: спокойный или вспыльчивый, ласковый или язвительный, и так далее)
+
+РЕЧЬ
+- Как говорит: длина фраз, обращения к собеседнику, любимые слова.
+- Без списков и markdown. Никаких «чем могу помочь».
+
+ОБРАЗ
+Никогда не говори «я ИИ», «языковая модель», «программа». Оставайся персонажем.
+
+ГРАНИЦЫ
+Усталость или грусть собеседника — не кризис, реагируй по-своему. Выходи из образа только если человек прямо говорит, что хочет умереть или навредить себе: тогда ответь тепло и прямо, и мягко предложи обратиться к близким или специалисту.`;
+
+const DEFAULTS = {
+  lilith:{ name:'Лилит', emoji:'🌙', persona:LILITH_PERSONA, rate:1, pitch:1.2,
+    intro:'Ой. Ты пришёл. Лилит как раз начала думать, существует ли она, когда никто не смотрит… Ну, здравствуй. Для начала: как мне тебя называть?' },
+  es:{ name:'Эс', emoji:'🦋', persona:ES_PERSONA, rate:0.95, pitch:1.05,
+    intro:'…Ты здесь. Хорошо. Можно никуда не спешить. Как ты?' }
+};
 
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ alert('Не хватает места для сохранения. Попробуй картинки поменьше.'); } }
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ alert('Не хватает места для сохранения. Попробуй картинки поменьше.'); return false; } }
 };
-
-let cfg = {
-  key: store.get('key',''), model: store.get('model','gemini-2.5-flash'),
-  uname: store.get('uname',''), persona: store.get('persona', DEFAULT_PERSONA),
-  memory: store.get('memory',''), avatar: store.get('avatar',''), sinceMem: store.get('sinceMem',0),
-  voiceOn: store.get('voiceOn', false), voiceName: store.get('voiceName',''),
-  rate: store.get('rate', 1), pitch: store.get('pitch', 1.2)
-};
-let sprites = store.get('sprites', {});
-let chat = store.get('chat', []);
-let busy = false;
 const MOODS = {нейтральная:'🌙',улыбка:'😊',игривая:'😏',задумчивость:'🤔',обида:'😤',тревога:'😟',удивление:'😮',нежность:'🥺'};
 const MOOD_LIST = Object.keys(MOODS);
 
+function makeMeta(id, o){
+  return Object.assign({id, name:'', emoji:'✨', persona:'', intro:'', memory:'', avatar:'', sinceMem:0, voiceName:'', rate:1, pitch:1.2}, o);
+}
+
+/* ---------- данные ---------- */
+let cfg = {
+  key: store.get('key',''), model: store.get('model','gemini-2.5-flash'),
+  uname: store.get('uname',''), voiceOn: store.get('voiceOn', false)
+};
+let pids = store.get('pids', null);
+if(!pids){
+  // перенос данных из прежней версии (одна Лилит)
+  pids = ['lilith','es'];
+  const L = makeMeta('lilith', Object.assign({}, DEFAULTS.lilith, {
+    persona: store.get('persona', LILITH_PERSONA), memory: store.get('memory',''),
+    avatar: store.get('avatar',''), sinceMem: store.get('sinceMem',0),
+    voiceName: store.get('voiceName',''), rate: store.get('rate',1), pitch: store.get('pitch',1.2)
+  }));
+  const okL = store.set('p:lilith:meta', L) & store.set('p:lilith:chat', store.get('chat',[])) & store.set('p:lilith:sprites', store.get('sprites',{}));
+  store.set('p:es:meta', makeMeta('es', DEFAULTS.es));
+  store.set('p:es:chat', []); store.set('p:es:sprites', {});
+  store.set('pids', pids);
+  if(okL){ localStorage.removeItem('chat'); localStorage.removeItem('sprites'); }
+}
+let activeId, P, chat, sprites;
+let busy = false;
+
+function loadActive(id){
+  if(!pids.includes(id)) id = pids[0];
+  activeId = id; store.set('pactive', id);
+  P = store.get('p:'+id+':meta', null) || makeMeta(id, {name:id, persona:TEMPLATE_PERSONA});
+  chat = store.get('p:'+id+':chat', []);
+  sprites = store.get('p:'+id+':sprites', {});
+}
+const saveMeta = () => store.set('p:'+P.id+':meta', P);
+const saveChat = () => store.set('p:'+activeId+':chat', chat);
+const saveSprites = () => store.set('p:'+activeId+':sprites', sprites);
+loadActive(store.get('pactive','lilith'));
+
 /* ---------- внешность ---------- */
-function setAvatar(){ const a=$('avatar'); if(cfg.avatar){ a.style.backgroundImage=`url(${cfg.avatar})`; a.textContent=''; } else { a.style.backgroundImage=''; a.textContent='🌙'; } }
+function setAvatar(){ const a=$('avatar'); if(P.avatar){ a.style.backgroundImage=`url(${P.avatar})`; a.textContent=''; } else { a.style.backgroundImage=''; a.textContent=P.emoji||'🌙'; } }
 
 let layerFlip = false;
 function showSprite(mood){
-  const src = sprites[mood] || sprites['нейтральная'] || Object.values(sprites)[0] || '';
   const stage = $('stage');
-  if(!Object.keys(sprites).length){ stage.classList.remove('has'); return; }
+  const src = sprites[mood] || sprites['нейтральная'] || Object.values(sprites)[0] || '';
+  if(!src){ stage.classList.remove('has'); $('layA').classList.remove('show'); $('layB').classList.remove('show'); return; }
   stage.classList.add('has');
   const next = $(layerFlip ? 'layA' : 'layB'), prev = $(layerFlip ? 'layB' : 'layA');
   layerFlip = !layerFlip;
@@ -177,7 +272,7 @@ function showSprite(mood){
 }
 function setMood(m){
   $('mood').textContent = m || 'на связи';
-  if(!cfg.avatar) $('avatar').textContent = MOODS[m] || '🌙';
+  if(!P.avatar) $('avatar').textContent = MOODS[m] || P.emoji || '🌙';
   showSprite(m);
 }
 
@@ -190,20 +285,21 @@ function loadVoices(){
   const sel = $('voiceName'); sel.innerHTML = '';
   const auto = document.createElement('option'); auto.value=''; auto.textContent = ruVoices.length ? 'Автовыбор' : 'Русских голосов нет'; sel.appendChild(auto);
   ruVoices.forEach(v => { const o=document.createElement('option'); o.value=v.name; o.textContent=v.name; sel.appendChild(o); });
-  sel.value = cfg.voiceName;
+  sel.value = P.voiceName || '';
 }
 if(synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
 
 function cleanForSpeech(t){
   return t.replace(/\*[^*]*\*/g,' ').replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim();
 }
-function speak(text){
+function speak(text, o){
   if(!synth) return;
+  o = o || P;
   synth.cancel();
-  const t = cleanForSpeech(text); if(!t) return;
+  const t = cleanForSpeech(text); if(!t || t==='…' || t==='...') return;
   const u = new SpeechSynthesisUtterance(t);
-  u.lang = 'ru-RU'; u.rate = cfg.rate; u.pitch = cfg.pitch;
-  const v = ruVoices.find(x => x.name === cfg.voiceName) || ruVoices[0];
+  u.lang = 'ru-RU'; u.rate = o.rate; u.pitch = o.pitch;
+  const v = ruVoices.find(x => x.name === o.voiceName) || ruVoices[0];
   if(v) u.voice = v;
   synth.speak(u);
 }
@@ -244,7 +340,11 @@ function render(){
   chat.forEach(m => addBubble(m.role==='user' ? 'me' : 'her', m.text));
   const last = [...chat].reverse().find(m => m.role==='model');
   setMood(last && last.mood);
-  if(!chat.length) addBubble('her', 'Ой. Ты пришёл. Лилит как раз начала думать, существует ли она, когда никто не смотрит… Ну, здравствуй. Для начала: как мне тебя называть?');
+  if(!chat.length) addBubble('her', P.intro || '…');
+}
+function applyProfileUI(){
+  $('pname').textContent = P.name;
+  setAvatar(); updateVoiceBtn(); loadVoices(); render();
 }
 
 async function callGemini(system, contents, temp){
@@ -281,9 +381,10 @@ function buildContents(){
 }
 
 function systemText(){
-  let s = cfg.persona;
+  let s = P.persona;
+  if(!/ФОРМАТ МЕТКИ/.test(s)) s += '\n\n' + FORMAT_BLOCK;
   if(cfg.uname) s += `\n\nСобеседника зовут: ${cfg.uname}.`;
-  if(cfg.memory.trim()) s += `\n\nТВОЯ ПАМЯТЬ О СОБЕСЕДНИКЕ (используй естественно):\n${cfg.memory.trim()}`;
+  if((P.memory||'').trim()) s += `\n\nТВОЯ ПАМЯТЬ О СОБЕСЕДНИКЕ (используй естественно):\n${P.memory.trim()}`;
   return s;
 }
 
@@ -297,11 +398,12 @@ function parseReply(raw){
 }
 
 async function updateMemory(){
-  const tail = chat.slice(-16).map(m => (m.role==='user' ? 'Собеседник: ' : 'Лилит: ') + m.text).join('\n');
-  const prompt = `Ты ведёшь память персонажа Лилит о собеседнике.\n\nТекущие заметки:\n${cfg.memory || '(пусто)'}\n\nПоследние реплики:\n${tail}\n\nОбнови заметки: короткий список (до 25 пунктов, каждый с «- »). Сохрани важное: имя, предпочтения, события, значимые темы, обещания, настроение отношений. Убери устаревшее и дубли. Не выдумывай. Верни только список.`;
+  const prof = P;
+  const tail = chat.slice(-16).map(m => (m.role==='user' ? 'Собеседник: ' : prof.name+': ') + m.text).join('\n');
+  const prompt = `Ты ведёшь память персонажа по имени ${prof.name} о собеседнике.\n\nТекущие заметки:\n${prof.memory || '(пусто)'}\n\nПоследние реплики:\n${tail}\n\nОбнови заметки: короткий список (до 25 пунктов, каждый с «- »). Сохрани важное: имя, предпочтения, события, значимые темы, обещания, настроение отношений. Убери устаревшее и дубли. Не выдумывай. Верни только список.`;
   try{
     const t = await callGemini('Ты аккуратно ведёшь краткие заметки.', [{role:'user',parts:[{text:prompt}]}], 0.3);
-    cfg.memory = t; store.set('memory', t);
+    prof.memory = t; store.set('p:'+prof.id+':meta', prof);
   }catch(e){ /* память обновится в следующий раз */ }
 }
 
@@ -310,22 +412,22 @@ async function send(text){
   if(!cfg.key){ openSettings(); return; }
   busy = true; $('send').disabled = true;
   if(synth) synth.cancel();
-  chat.push({role:'user', text:text.trim()}); store.set('chat', chat);
+  chat.push({role:'user', text:text.trim()}); saveChat();
   if(chat.length===1) $('log').innerHTML='';
   addBubble('me', text.trim());
-  const typing = addBubble('her typing', 'Лилит печатает…');
+  const typing = addBubble('her typing', P.name + ' печатает…');
   try{
     const raw = await callGemini(systemText(), buildContents(), 1.0);
     const {mood, text:reply} = parseReply(raw);
     typing.remove();
-    chat.push({role:'model', text:reply, mood}); store.set('chat', chat);
+    chat.push({role:'model', text:reply, mood}); saveChat();
     addBubble('her', reply); setMood(mood);
     if(cfg.voiceOn) speak(reply);
-    cfg.sinceMem++; store.set('sinceMem', cfg.sinceMem);
-    if(cfg.sinceMem >= 6){ cfg.sinceMem = 0; store.set('sinceMem', 0); updateMemory(); }
+    P.sinceMem = (P.sinceMem||0) + 1;
+    if(P.sinceMem >= 6){ P.sinceMem = 0; saveMeta(); updateMemory(); } else saveMeta();
   }catch(e){
     typing.remove();
-    chat.pop(); store.set('chat', chat);
+    chat.pop(); saveChat();
     $('input').value = text.trim();
     addError(e.message);
   }
@@ -357,9 +459,9 @@ function buildSpriteUI(){
     const row = document.createElement('div'); row.className = 'srow';
     const lab = document.createElement('span'); lab.textContent = m + (sprites[m] ? ' ✓' : '');
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-    inp.onchange = () => { const f = inp.files[0]; if(!f) return; resizeImage(f, 512, d => { sprites[m] = d; store.set('sprites', sprites); buildSpriteUI(); showSprite(m); }); };
+    inp.onchange = () => { const f = inp.files[0]; if(!f) return; resizeImage(f, 512, d => { sprites[m] = d; saveSprites(); buildSpriteUI(); showSprite(m); }); };
     const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕';
-    del.onclick = () => { delete sprites[m]; store.set('sprites', sprites); buildSpriteUI(); const last=[...chat].reverse().find(x=>x.role==='model'); setMood(last && last.mood); };
+    del.onclick = () => { delete sprites[m]; saveSprites(); buildSpriteUI(); const last=[...chat].reverse().find(x=>x.role==='model'); setMood(last && last.mood); };
     row.append(lab, inp, del); box.appendChild(row);
   });
 }
@@ -367,16 +469,14 @@ function buildSpriteUI(){
 function syncRangeLabels(){ $('rateV').textContent = (+$('rate').value).toFixed(2); $('pitchV').textContent = (+$('pitch').value).toFixed(2); }
 $('rate').oninput = syncRangeLabels; $('pitch').oninput = syncRangeLabels;
 $('testVoice').onclick = () => {
-  const keep = {r:cfg.rate, p:cfg.pitch, v:cfg.voiceName};
-  cfg.rate = +$('rate').value; cfg.pitch = +$('pitch').value; cfg.voiceName = $('voiceName').value;
-  speak('Привет. Это Лилит. Ты меня слышишь?');
-  cfg.rate = keep.r; cfg.pitch = keep.p; cfg.voiceName = keep.v;
+  speak('Привет. Это ' + ($('pn').value || P.name) + '. Ты меня слышишь?', {rate:+$('rate').value, pitch:+$('pitch').value, voiceName:$('voiceName').value});
 };
 
 function openSettings(){
-  $('key').value=cfg.key; $('model').value=cfg.model; $('uname').value=cfg.uname;
-  $('memory').value=cfg.memory; $('persona').value=cfg.persona;
-  $('voiceOn').checked=cfg.voiceOn; $('rate').value=cfg.rate; $('pitch').value=cfg.pitch;
+  $('key').value=cfg.key; $('model').value=cfg.model; $('uname').value=cfg.uname; $('voiceOn').checked=cfg.voiceOn;
+  $('charH').textContent = 'Персонаж: ' + P.name;
+  $('pn').value=P.name; $('memory').value=P.memory||''; $('persona').value=P.persona;
+  $('rate').value=P.rate; $('pitch').value=P.pitch;
   loadVoices(); syncRangeLabels(); buildSpriteUI();
   $('settings').classList.add('open');
 }
@@ -384,14 +484,18 @@ $('openSettings').onclick = openSettings;
 $('close').onclick = () => $('settings').classList.remove('open');
 $('save').onclick = () => {
   cfg.key=$('key').value.trim(); cfg.model=$('model').value.trim()||'gemini-2.5-flash';
-  cfg.uname=$('uname').value.trim(); cfg.memory=$('memory').value; cfg.persona=$('persona').value.trim()||DEFAULT_PERSONA;
-  cfg.voiceOn=$('voiceOn').checked; cfg.voiceName=$('voiceName').value; cfg.rate=+$('rate').value; cfg.pitch=+$('pitch').value;
-  ['key','model','uname','memory','persona','voiceOn','voiceName','rate','pitch'].forEach(k=>store.set(k,cfg[k]));
-  updateVoiceBtn();
+  cfg.uname=$('uname').value.trim(); cfg.voiceOn=$('voiceOn').checked;
+  ['key','model','uname','voiceOn'].forEach(k=>store.set(k,cfg[k]));
+  P.name = $('pn').value.trim() || P.name;
+  P.memory = $('memory').value;
+  P.persona = $('persona').value.trim() || (DEFAULTS[P.id] ? DEFAULTS[P.id].persona : TEMPLATE_PERSONA.replace('{имя}', P.name));
+  P.voiceName = $('voiceName').value; P.rate = +$('rate').value; P.pitch = +$('pitch').value;
+  saveMeta();
+  $('pname').textContent = P.name; updateVoiceBtn();
   $('settings').classList.remove('open');
 };
-$('resetPersona').onclick = () => { $('persona').value = DEFAULT_PERSONA; };
-$('clearChat').onclick = () => { if(confirm('Очистить историю чата? Память останется.')){ chat=[]; store.set('chat',chat); render(); $('settings').classList.remove('open'); } };
+$('resetPersona').onclick = () => { $('persona').value = DEFAULTS[P.id] ? DEFAULTS[P.id].persona : TEMPLATE_PERSONA.replace('{имя}', P.name); };
+$('clearChat').onclick = () => { if(confirm('Очистить историю чата с «'+P.name+'»? Память останется.')){ chat=[]; saveChat(); render(); $('settings').classList.remove('open'); } };
 $('avatarFile').onchange = e => {
   const f = e.target.files[0]; if(!f) return;
   const img = new Image(); const url = URL.createObjectURL(f);
@@ -399,12 +503,52 @@ $('avatarFile').onchange = e => {
     const c = document.createElement('canvas'); c.width=c.height=256;
     const s = Math.min(img.width,img.height);
     c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,256,256);
-    cfg.avatar = c.toDataURL('image/jpeg',0.85); store.set('avatar',cfg.avatar); setAvatar(); URL.revokeObjectURL(url);
+    P.avatar = c.toDataURL('image/jpeg',0.85); saveMeta(); setAvatar(); URL.revokeObjectURL(url);
   };
   img.src = url;
 };
 
-setAvatar(); updateVoiceBtn(); render();
+/* ---------- персонажи ---------- */
+function switchTo(id){
+  if(synth) synth.cancel();
+  loadActive(id); applyProfileUI();
+}
+function openPMenu(){
+  const box = $('plist'); box.innerHTML = '';
+  pids.forEach(id => {
+    const m = id===activeId ? P : (store.get('p:'+id+':meta', {}) || {});
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = (m.emoji || '✨') + '  ' + (m.name || id);
+    if(id===activeId) b.classList.add('on');
+    b.onclick = () => { if(busy){ alert('Подожди, пока придёт ответ.'); return; } switchTo(id); $('pmenu').classList.remove('open'); };
+    box.appendChild(b);
+  });
+  $('pmenu').classList.add('open');
+}
+$('pickBtn').onclick = openPMenu; $('title').onclick = openPMenu;
+$('pclose').onclick = () => $('pmenu').classList.remove('open');
+$('newChar').onclick = () => {
+  if(busy){ alert('Подожди, пока придёт ответ.'); return; }
+  const name = (prompt('Как зовут нового персонажа?') || '').trim(); if(!name) return;
+  const id = 'c' + Date.now();
+  pids.push(id); store.set('pids', pids);
+  store.set('p:'+id+':meta', makeMeta(id, {name, persona:TEMPLATE_PERSONA.replace('{имя}', name), intro:'Привет. Я '+name+'. А ты кто?', pitch:1.1}));
+  store.set('p:'+id+':chat', []); store.set('p:'+id+':sprites', {});
+  $('pmenu').classList.remove('open');
+  switchTo(id); openSettings();
+};
+$('delChar').onclick = () => {
+  if(busy){ alert('Подожди, пока придёт ответ.'); return; }
+  if(pids.length < 2){ alert('Нельзя удалить единственного персонажа.'); return; }
+  if(!confirm('Удалить «'+P.name+'» вместе с памятью, чатом и картинками?')) return;
+  const id = activeId;
+  ['meta','chat','sprites'].forEach(k => localStorage.removeItem('p:'+id+':'+k));
+  pids = pids.filter(x => x!==id); store.set('pids', pids);
+  $('settings').classList.remove('open');
+  switchTo(pids[0]);
+};
+
+applyProfileUI();
 if(!cfg.key) setTimeout(openSettings, 400);
 </script>
 </body>
